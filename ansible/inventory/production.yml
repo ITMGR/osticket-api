@@ -1,0 +1,11 @@
+all:
+  hosts:
+    nas:
+      ansible_host: "192.168.88.100"
+      ansible_user: "xbmc"
+      ansible_port: 22
+      ansible_become: true
+      project_root: "/data/deploy/openclaw/config/workspace/projects"
+      cloudflared_config_dir: "/data/deploy/openclaw/config/workspace/projects/tunel/config"
+      cloudflared_project_dir: "/data/deploy/openclaw/config/workspace/projects/tunel"
+      cloudflared_tunnel_id: "efddf772-1409-4e7e-a167-ee1bf75ae0f5"

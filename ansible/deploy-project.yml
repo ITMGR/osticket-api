@@ -1,0 +1,61 @@
+- name: Deploy osTicket REST API
+  hosts: all
+  become: true
+  vars:
+    project_name: osticket-rest-api
+    local_project_dir: "{{ playbook_dir }}/../"
+    remote_project_dir: "{{ project_root }}/{{ project_name }}"
+  tasks:
+    - name: Ensure remote project directory exists
+      ansible.builtin.file:
+        path: "{{ remote_project_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Copy docker-compose file
+      ansible.builtin.copy:
+        src: "{{ local_project_dir }}/docker-compose.yml"
+        dest: "{{ remote_project_dir }}/docker-compose.yml"
+        mode: '0644'
+
+    - name: Copy Dockerfile
+      ansible.builtin.copy:
+        src: "{{ local_project_dir }}/Dockerfile"
+        dest: "{{ remote_project_dir }}/Dockerfile"
+        mode: '0644'
+
+    - name: Copy requirements.txt
+      ansible.builtin.copy:
+        src: "{{ local_project_dir }}/requirements.txt"
+        dest: "{{ remote_project_dir }}/requirements.txt"
+        mode: '0644'
+
+    - name: Copy env file if present
+      ansible.builtin.copy:
+        src: "{{ local_project_dir }}/.env"
+        dest: "{{ remote_project_dir }}/.env"
+        mode: '0600'
+      ignore_errors: true
+
+    - name: Copy app directory
+      ansible.builtin.copy:
+        src: "{{ local_project_dir }}/app/"
+        dest: "{{ remote_project_dir }}/app/"
+        mode: '0644'
+
+    - name: Build and start services
+      community.docker.docker_compose_v2:
+        project_src: "{{ remote_project_dir }}"
+        build: always
+        state: present
+
+    - name: Show service state
+      ansible.builtin.command: docker compose ps
+      args:
+        chdir: "{{ remote_project_dir }}"
+      register: compose_ps
+      changed_when: false
+
+    - name: Print service state
+      ansible.builtin.debug:
+        var: compose_ps.stdout_lines

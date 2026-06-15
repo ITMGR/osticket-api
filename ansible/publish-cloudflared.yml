@@ -1,0 +1,43 @@
+- name: Publish helpdesk.girrafe.uk through cloudflared
+  hosts: all
+  become: true
+  vars:
+    public_hostname: "helpdesk.girrafe.uk"
+    cloudflared_origin_service: "https://traefik:443"
+  tasks:
+    - name: Backup current cloudflared config
+      ansible.builtin.copy:
+        src: "{{ cloudflared_config_dir }}/config.yml"
+        dest: "{{ cloudflared_config_dir }}/config.yml.bak-{{ ansible_date_time.iso8601_basic_short }}"
+        remote_src: true
+
+    - name: Insert ingress rule before fallback
+      ansible.builtin.blockinfile:
+        path: "{{ cloudflared_config_dir }}/config.yml"
+        marker: "# {mark} ANSIBLE MANAGED {{ public_hostname }}"
+        insertbefore: '^  - service: http_status:404$'
+        block: |
+          - hostname: {{ public_hostname }}
+            service: {{ cloudflared_origin_service }}
+
+    - name: Validate ingress config
+      ansible.builtin.command: >-
+        docker exec {{ cloudflared_container_name | default('tunel-cloudflared') }}
+        cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+      register: ingress_validate
+      changed_when: false
+
+    - name: Restart cloudflared
+      community.docker.docker_compose_v2:
+        project_src: "{{ cloudflared_project_dir }}"
+        services:
+          - cloudflared
+        state: restarted
+
+    - name: Add DNS route
+      ansible.builtin.command: >-
+        docker exec {{ cloudflared_container_name | default('tunel-cloudflared') }}
+        cloudflared tunnel --origincert /etc/cloudflared/cert.pem
+        route dns {{ cloudflared_tunnel_id }} {{ public_hostname }}
+      register: dns_route
+      changed_when: "'Added CNAME' in dns_route.stdout or 'Added CNAME' in dns_route.stderr"

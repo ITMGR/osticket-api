@@ -1,0 +1,76 @@
+services:
+  osticket-mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-osticket}
+      MYSQL_USER: ${MYSQL_USER:-osticket}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  osticket:
+    image: devinsolutions/osticket:latest
+    restart: unless-stopped
+    depends_on:
+      osticket-mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: osticket-mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-osticket}
+      MYSQL_USER: ${MYSQL_USER:-osticket}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      INSTALL_SECRET: ${OSTICKET_INSTALL_SECRET:-changeme}
+      ADMIN_EMAIL: ${OSTICKET_ADMIN_EMAIL:-admin@girrafe.uk}
+      ADMIN_FNAME: ${OSTICKET_ADMIN_FNAME:-Admin}
+      ADMIN_LNAME: ${OSTICKET_ADMIN_LNAME:-User}
+      ADMIN_PASS: ${OSTICKET_ADMIN_PASS:-Admin123!}
+    volumes:
+      - osticket_data:/var/www/html
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.osticket.rule=Host(`helpdesk.girrafe.uk`)"
+      - "traefik.http.routers.osticket.entrypoints=web"
+      - "traefik.http.services.osticket.loadbalancer.server.port=80"
+    networks:
+      - traefik
+      - default
+
+  osticket-api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      osticket-mysql:
+        condition: service_healthy
+    environment:
+      OSTICKET_API_DB_HOST: osticket-mysql
+      OSTICKET_API_DB_PORT: 3306
+      OSTICKET_API_DB_USER: ${MYSQL_USER:-osticket}
+      OSTICKET_API_DB_PASSWORD: ${MYSQL_PASSWORD}
+      OSTICKET_API_DB_NAME: ${MYSQL_DATABASE:-osticket}
+      OSTICKET_API_API_KEYS: ${OSTICKET_API_KEYS:-}
+      OSTICKET_API_OSTICKET_URL: http://osticket
+      OSTICKET_API_OSTICKET_API_KEY: ${OSTICKET_NATIVE_API_KEY:-}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.osticket-api.rule=Host(`helpdesk.girrafe.uk`) && (PathPrefix(`/api/`) || PathPrefix(`/docs`) || PathPrefix(`/redoc`) || PathPrefix(`/openapi.json`))"
+      - "traefik.http.routers.osticket-api.entrypoints=web"
+      - "traefik.http.routers.osticket-api.priority=100"
+      - "traefik.http.services.osticket-api.loadbalancer.server.port=8000"
+    networks:
+      - traefik
+      - default
+
+networks:
+  traefik:
+    external: true
+
+volumes:
+  mysql_data:
+  osticket_data:
