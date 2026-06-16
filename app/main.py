@@ -12,7 +12,7 @@ from app.routers import tickets, staff, departments, topics, organizations, sla,
 app = FastAPI(
     title="osTicket REST API",
     description="Comprehensive REST API proxy for osTicket — read/write tickets, staff, departments, and more.",
-    version="0.1.0",
+    version="1.0.1",
     docs_url="/docs",
     redoc_url="/redoc",
 )

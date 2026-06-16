@@ -41,6 +41,17 @@ docker compose up -d
 
 API available at `http://localhost:8080/docs`
 
+## Tests
+
+Run tests in an isolated Docker Compose test container:
+
+```bash
+./tests.sh
+```
+
+This does not require `pytest` or project dependencies to be installed on the host.
+The test container is built from the project Dockerfile and runs `python -m pytest`.
+
 ## Authentication
 
 Send API key in header:

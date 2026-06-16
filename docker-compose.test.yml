@@ -1,0 +1,15 @@
+services:
+  test:
+    build: .
+    entrypoint: ["python", "-m", "pytest"]
+    command: ["-q"]
+    environment:
+      OSTICKET_API_DB_HOST: osticket-mysql
+      OSTICKET_API_DB_PORT: 3306
+      OSTICKET_API_DB_USER: osticket
+      OSTICKET_API_DB_PASSWORD: osticket
+      OSTICKET_API_DB_NAME: osticket
+      OSTICKET_API_API_KEYS: test-key
+    volumes:
+      - ./app:/app/app:ro
+      - ./tests:/app/tests:ro
