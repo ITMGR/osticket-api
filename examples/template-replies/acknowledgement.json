@@ -1,0 +1,8 @@
+{
+  "title": "Potvrdenie prijatia poziadavky",
+  "poster": "IT Support",
+  "template": "<p>Dobry den {{ticket.user_name}},</p><p>potvrdzujeme prijatie vasej poziadavky <strong>#{{ticket.number}}</strong> k teme <strong>{{ticket.subject}}</strong>.</p><p>Poziadavku sme zaradili na spracovanie. Predpokladany dalsi update: <strong>{{context.next_update}}</strong>.</p><p>S pozdravom,<br>IT Support</p>",
+  "context": {
+    "next_update": "do 2 pracovnych hodin"
+  }
+}

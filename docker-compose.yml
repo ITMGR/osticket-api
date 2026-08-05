@@ -27,10 +27,12 @@ services:
       MYSQL_USER: ${MYSQL_USER:-osticket}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       INSTALL_SECRET: ${OSTICKET_INSTALL_SECRET:-changeme}
-      ADMIN_EMAIL: ${OSTICKET_ADMIN_EMAIL:-admin@girrafe.uk}
-      ADMIN_FNAME: ${OSTICKET_ADMIN_FNAME:-Admin}
-      ADMIN_LNAME: ${OSTICKET_ADMIN_LNAME:-User}
-      ADMIN_PASS: ${OSTICKET_ADMIN_PASS:-Admin123!}
+      INSTALL_NAME: OST-GIRRAFE
+      ADMIN_FIRSTNAME: ADMIN
+      ADMIN_LASTNAME:  OST
+      ADMIN_EMAIL: admin@giraffe.uk
+      ADMIN_USERNAME: 'ostadmin'
+      ADMIN_PASSWORD: stefan.cerny
     volumes:
       - osticket_data:/var/www/html
     labels:
@@ -57,9 +59,12 @@ services:
       OSTICKET_API_API_KEYS: ${OSTICKET_API_KEYS:-}
       OSTICKET_API_OSTICKET_URL: http://osticket
       OSTICKET_API_OSTICKET_API_KEY: ${OSTICKET_NATIVE_API_KEY:-}
+      OSTICKET_API_OPENAI_API_KEY: ${OSTICKET_API_OPENAI_API_KEY:-}
+      OSTICKET_API_OPENAI_MODEL: ${OSTICKET_API_OPENAI_MODEL:-gpt-5.5}
+      OSTICKET_API_OPENAI_BASE_URL: ${OSTICKET_API_OPENAI_BASE_URL:-https://api.openai.com/v1}
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.osticket-api.rule=Host(`helpdesk.girrafe.uk`) && (PathPrefix(`/api/`) || PathPrefix(`/docs`) || PathPrefix(`/redoc`) || PathPrefix(`/openapi.json`))"
+      - "traefik.http.routers.osticket-api.rule=Host(`helpdesk.girrafe.uk`) && (PathPrefix(`/api/`) || PathPrefix(`/docs`) || PathPrefix(`/redoc`) || PathPrefix(`/openapi.json`) || PathPrefix(`/prompt-editor`) || PathPrefix(`/ai-agent-runner`))"
       - "traefik.http.routers.osticket-api.entrypoints=web"
       - "traefik.http.routers.osticket-api.priority=100"
       - "traefik.http.services.osticket-api.loadbalancer.server.port=8000"

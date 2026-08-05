@@ -1,0 +1,10 @@
+{
+  "title": "Poziadavka vyriesena",
+  "poster": "IT Support",
+  "template": "<p>Dobry den {{ticket.user_name}},</p><p>ticket <strong>#{{ticket.number}}</strong> sme oznacili ako vyrieseny.</p><p>Vykonane kroky:</p><ul><li>{{context.step_1}}</li><li>{{context.step_2}}</li><li>{{context.step_3}}</li></ul><p>Ak by sa problem zopakoval, odpovedzte prosim do tohto ticketu.</p><p>S pozdravom,<br>IT Support</p>",
+  "context": {
+    "step_1": "Overili sme konfiguraciu sluzby.",
+    "step_2": "Aplikovali sme opravu.",
+    "step_3": "Funkcnost bola nasledne otestovana."
+  }
+}

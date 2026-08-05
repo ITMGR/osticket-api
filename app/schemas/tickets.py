@@ -3,7 +3,7 @@ Ticket schemas — request/response models.
 """
 
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Any
 from pydantic import BaseModel, Field
 
 
@@ -88,6 +88,46 @@ class ThreadEntryCreate(BaseModel):
     poster: Optional[str] = None
     ip_address: Optional[str] = None
     title: Optional[str] = None
+
+
+class TicketTemplateReplyCreate(BaseModel):
+    """Render an HTML reply from a template and append it to a ticket."""
+    template: str = Field(
+        description="HTML template using {{ticket.field}} and {{context.key}} placeholders"
+    )
+    context: dict[str, Any] = Field(default_factory=dict)
+    staff_id: Optional[int] = None
+    poster: Optional[str] = "API"
+    ip_address: Optional[str] = None
+    title: Optional[str] = None
+
+
+class TicketTemplateReplyResponse(BaseModel):
+    entry_id: int
+    ticket_id: int
+    message: str
+    body: str
+
+
+class TicketGenericReplyCreate(BaseModel):
+    """Read ticket threads and append a generic HTML response."""
+    staff_id: Optional[int] = None
+    poster: Optional[str] = "API"
+    ip_address: Optional[str] = None
+    title: Optional[str] = None
+    body: Optional[str] = Field(
+        default=None,
+        description="Optional custom HTML body. Defaults to a generic acknowledgement.",
+    )
+
+
+class TicketGenericReplyResponse(BaseModel):
+    entry_id: int
+    ticket_id: int
+    message: str
+    body: str
+    threads_read: int
+    latest_thread_entry_id: Optional[int] = None
 
 
 class ThreadEntryResponse(ThreadEntryBase):

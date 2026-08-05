@@ -2,6 +2,7 @@
 Application settings loaded from environment variables.
 """
 
+import os
 from pydantic_settings import BaseSettings
 from typing import List
 
@@ -25,6 +26,11 @@ class Settings(BaseSettings):
     osticket_url: str = "http://osticket"
     osticket_api_key: str = ""
 
+    # OpenAI agent integration
+    openai_api_key: str = ""
+    openai_model: str = "gpt-5.5"
+    openai_base_url: str = "https://api.openai.com/v1"
+
     # Pagination
     default_page_size: int = 25
     max_page_size: int = 100
@@ -41,6 +47,10 @@ class Settings(BaseSettings):
         if not self.api_keys:
             return set()
         return {k.strip() for k in self.api_keys.split(",") if k.strip()}
+
+    @property
+    def effective_openai_api_key(self) -> str:
+        return self.openai_api_key or os.getenv("OPENAI_API_KEY", "")
 
     class Config:
         env_prefix = "OSTICKET_API_"

@@ -1,0 +1,23 @@
+# Deploy metadata pre osticket-rest-api
+project: osticket-rest-api
+
+hosts:
+  - nas
+
+compose_file: docker-compose.yml
+remote_path: /home/xbmc/projects/osticket-rest-api
+
+health_check:
+  url: https://helpdesk.girrafe.uk/
+  api: https://helpdesk.girrafe.uk/api/health
+
+repo:
+  github: ITMGR/osticket-api
+  tag: v1.0.0
+
+notes: |
+  - FastAPI proxy pre osTicket MySQL
+  - Traefik routing: /api/, /docs, /redoc → API proxy; zvyšok → osTicket UI
+  - Cloudflared tunnel → traefik:80
+  - 3 kontajnery: osticket-mysql, osticket, osticket-api
+  - GitHub repo: ITMGR/osticket-api (v1.0.0)

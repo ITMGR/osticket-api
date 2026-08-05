@@ -7,7 +7,9 @@ so that internal hooks/filters/notifications fire.
 """
 
 from datetime import datetime
-from typing import Optional, List
+from html import escape
+import re
+from typing import Optional, List, Any, Mapping
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -24,6 +26,10 @@ from app.schemas.tickets import (
     TicketStatusResponse,
     ThreadEntryCreate,
     ThreadEntryResponse,
+    TicketTemplateReplyCreate,
+    TicketTemplateReplyResponse,
+    TicketGenericReplyCreate,
+    TicketGenericReplyResponse,
 )
 
 router = APIRouter()
@@ -51,6 +57,18 @@ THREAD_QUERY = """
     WHERE p.thread_id = :thread_id
     ORDER BY p.created ASC
 """
+
+TEMPLATE_VAR_PATTERN = re.compile(
+    r"{{\s*([a-zA-Z_][\w]*(?:\.[a-zA-Z_][\w]*)?)\s*}}"
+)
+
+GENERIC_REPLY_TEMPLATE = (
+    "<p>Dobry den {{ticket.user_name}},</p>"
+    "<p>dakujeme za spravu v tickete <strong>#{{ticket.number}}</strong>. "
+    "Vasu poziadavku sme precitali a je zaradena na spracovanie.</p>"
+    "<p>Ak budeme potrebovat dalsie informacie, ozveme sa v tomto tickete.</p>"
+    "<p>S pozdravom,<br>IT Support</p>"
+)
 
 
 def _row_to_ticket(row) -> dict:
@@ -93,6 +111,72 @@ def _row_to_thread_entry(row) -> dict:
         "ip_address": row_dict["ip_address"],
         "created": row_dict["created"],
     }
+
+
+def _lookup_template_value(
+    name: str, ticket: Mapping[str, Any], context: Mapping[str, Any]
+) -> Any:
+    if "." in name:
+        scope, key = name.split(".", 1)
+        if scope == "ticket" and key in ticket:
+            return ticket[key]
+        if scope == "context" and key in context:
+            return context[key]
+    elif name in ticket:
+        return ticket[name]
+    elif name in context:
+        return context[name]
+
+    raise HTTPException(
+        status_code=400,
+        detail=f"Unknown template variable: {name}",
+    )
+
+
+def _render_html_template(
+    template: str, ticket: Mapping[str, Any], context: Mapping[str, Any]
+) -> str:
+    def replace(match: re.Match) -> str:
+        value = _lookup_template_value(match.group(1), ticket, context)
+        if value is None:
+            return ""
+        return escape(str(value), quote=True)
+
+    return TEMPLATE_VAR_PATTERN.sub(replace, template)
+
+
+async def _insert_ticket_response(
+    thread_id: int,
+    body: str,
+    staff_id: Optional[int],
+    poster: Optional[str],
+    title: Optional[str],
+    ip_address: Optional[str],
+) -> int:
+    return await database.execute(
+        """INSERT INTO ost_thread_entry (
+            pid, thread_id, staff_id, user_id, type, flags, poster,
+            title, body, format, ip_address, source, created, updated
+        ) VALUES (
+            0, :thread_id, :staff_id, 0, 'R', 0, :poster,
+            :title, :body, 'html', :ip, 'API', NOW(), NOW()
+        )""",
+        {
+            "thread_id": thread_id,
+            "staff_id": staff_id or 0,
+            "poster": poster or "API",
+            "title": title or "",
+            "body": body,
+            "ip": ip_address or "",
+        },
+    )
+
+
+async def _mark_ticket_answered(ticket_id: int) -> None:
+    await database.execute(
+        "UPDATE ost_ticket SET isanswered = 1, updated = NOW() WHERE ticket_id = :tid",
+        {"tid": ticket_id},
+    )
 
 
 # ── List tickets ──
@@ -429,6 +513,116 @@ async def add_thread_entry(
         )
 
     return {"entry_id": result, "message": "Entry added"}
+
+
+@router.post(
+    "/{ticket_id}/reply-template",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TicketTemplateReplyResponse,
+)
+async def reply_ticket_from_template(
+    ticket_id: int,
+    payload: TicketTemplateReplyCreate,
+    _api_key: str = Depends(verify_api_key),
+):
+    """Render an HTML template with ticket data and add it as a public response."""
+    row = await database.fetch_one(
+        f"{TICKET_QUERY} WHERE t.ticket_id = :tid", {"tid": ticket_id}
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    ticket = _row_to_ticket(row)
+    body = _render_html_template(payload.template, ticket, payload.context)
+
+    thread_row = await database.fetch_one(
+        "SELECT id FROM ost_thread WHERE object_id = :tid AND object_type = 'T'",
+        {"tid": ticket_id},
+    )
+    if not thread_row:
+        raise HTTPException(status_code=404, detail="Thread not found")
+
+    result = await _insert_ticket_response(
+        thread_row["id"],
+        body,
+        payload.staff_id,
+        payload.poster,
+        payload.title or ticket.get("subject") or "",
+        payload.ip_address,
+    )
+
+    await _mark_ticket_answered(ticket_id)
+
+    return {
+        "entry_id": result,
+        "ticket_id": ticket_id,
+        "message": "Template reply added",
+        "body": body,
+    }
+
+
+@router.post(
+    "/{ticket_id}/reply-generic",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TicketGenericReplyResponse,
+)
+async def reply_ticket_generic(
+    ticket_id: int,
+    payload: TicketGenericReplyCreate,
+    _api_key: str = Depends(verify_api_key),
+):
+    """Read a ticket thread and add a generic public response."""
+    row = await database.fetch_one(
+        f"{TICKET_QUERY} WHERE t.ticket_id = :tid", {"tid": ticket_id}
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    ticket = _row_to_ticket(row)
+
+    thread_row = await database.fetch_one(
+        "SELECT id FROM ost_thread WHERE object_id = :tid AND object_type = 'T'",
+        {"tid": ticket_id},
+    )
+    if not thread_row:
+        raise HTTPException(status_code=404, detail="Thread not found")
+
+    thread_rows = await database.fetch_all(
+        THREAD_QUERY, {"thread_id": thread_row["id"]}
+    )
+    thread_entries = [_row_to_thread_entry(r) for r in thread_rows]
+    latest_entry = thread_entries[-1] if thread_entries else None
+
+    body_template = payload.body or GENERIC_REPLY_TEMPLATE
+    body = _render_html_template(
+        body_template,
+        ticket,
+        {
+            "threads_read": len(thread_entries),
+            "latest_thread_entry_id": latest_entry["id"] if latest_entry else "",
+            "latest_thread_body": latest_entry["body"] if latest_entry else "",
+        },
+    )
+
+    result = await _insert_ticket_response(
+        thread_row["id"],
+        body,
+        payload.staff_id,
+        payload.poster,
+        payload.title or ticket.get("subject") or "",
+        payload.ip_address,
+    )
+
+    await _mark_ticket_answered(ticket_id)
+
+    return {
+        "entry_id": result,
+        "ticket_id": ticket_id,
+        "message": "Generic reply added",
+        "body": body,
+        "threads_read": len(thread_entries),
+        "latest_thread_entry_id": latest_entry["id"] if latest_entry else None,
+    }
 
 
 # ── Ticket statuses ──

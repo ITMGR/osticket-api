@@ -1,0 +1,10 @@
+{
+  "title": "Planovany servisny zasah",
+  "poster": "IT Support",
+  "template": "<p>Dobry den {{ticket.user_name}},</p><p>v suvislosti s ticketom <strong>#{{ticket.number}}</strong> bude vykonany planovany servisny zasah.</p><table><tr><td><strong>Zaciatok:</strong></td><td>{{context.start_time}}</td></tr><tr><td><strong>Koniec:</strong></td><td>{{context.end_time}}</td></tr><tr><td><strong>Dopad:</strong></td><td>{{context.impact}}</td></tr></table><p>Po ukonceni zasahu vas budeme informovat.</p><p>S pozdravom,<br>IT Support</p>",
+  "context": {
+    "start_time": "dnes 18:00",
+    "end_time": "dnes 19:00",
+    "impact": "kratkodoby vypadok sluzby do 10 minut"
+  }
+}

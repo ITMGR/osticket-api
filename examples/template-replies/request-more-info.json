@@ -1,0 +1,10 @@
+{
+  "title": "Doplnenie informacii",
+  "poster": "IT Support",
+  "template": "<p>Dobry den {{ticket.user_name}},</p><p>aby sme vedeli pokracovat v rieseni ticketu <strong>#{{ticket.number}}</strong>, potrebujeme doplnit tieto informacie:</p><ul><li>{{context.question_1}}</li><li>{{context.question_2}}</li><li>{{context.question_3}}</li></ul><p>Po doplneni budeme v rieseni pokracovat.</p><p>S pozdravom,<br>IT Support</p>",
+  "context": {
+    "question_1": "Presny cas, kedy sa problem prejavil.",
+    "question_2": "Screenshot alebo chybovu hlasku.",
+    "question_3": "Ci sa problem opakuje aj po restartovani aplikacie."
+  }
+}
